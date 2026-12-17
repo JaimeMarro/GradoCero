@@ -1,139 +1,125 @@
-﻿@using GradoCeroV1.Data
+@page "/admin/editar/{Id:int}"
+@using System.Text.RegularExpressions
+@using Microsoft.AspNetCore.Authorization
+@using GradoCeroV1.Data
 @using GradoCeroV1.Models
 @using GradoCeroV1.Services
-@page "/admin/editar/{Id:int}"
-@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrator")]
 @inject AppDbContext DB
 @inject NavigationManager Navigation
-@inject EstadoSesion Sesion
+@inject IJSRuntime JS
 
-<div class="form-container">
-    <div class="form-header">
-        <button class="form-back" @onclick='() => Navigation.NavigateTo("/admin/panel")'>‹</button>
-        <h1 class="form-titulo">GradoCero</h1>
-        <div style="width:24px"></div>
+<PageTitle>Editar alabanza — GradoCero</PageTitle>
+@if (alabanza is null)
+{
+    <section class="not-found-page"><span class="not-found-glyph">♪</span><p class="eyebrow">NO ESTÁ EN EL REPERTORIO</p><h1>No encontramos esa alabanza.</h1><a class="button-primary" href="/admin/panel">Volver al estudio <span>↗</span></a></section>
+}
+else
+{
+    <div class="admin-page editor-page">
+        <div class="admin-breadcrumb"><a href="/admin/panel">Estudio</a><span>/</span><span>Editar alabanza</span></div>
+        <div class="editor-heading"><div><p class="eyebrow">REPERTORIO / @alabanza.Id.ToString("000")</p><h1>Afina los detalles.</h1><p>Los cambios se reflejan en la biblioteca en cuanto guardes.</p></div><button class="button-quiet" @onclick='() => Navigation.NavigateTo("/admin/panel")'>Cancelar</button></div>
+
+        <div class="editor-layout">
+            <section class="editor-form-card">
+                <div class="editor-section-heading"><span>01</span><div><h2>Información de la canción</h2><p>Estos datos ayudan a encontrarla y prepararla.</p></div></div>
+                <label class="form-field"><span>TÍTULO</span><input class="admin-input" maxlength="100" @bind="alabanza.Nombre" /></label>
+                <label class="form-field"><span>AUTOR O INTÉRPRETE</span><input class="admin-input" maxlength="100" @bind="alabanza.Autor" /></label>
+                <div class="form-two-columns">
+                    <label class="form-field"><span>ESCALA</span><select class="admin-input" @bind="alabanza.Modo" @bind:after="LimpiarTono"><option value="Mayor">Mayor</option><option value="MenorNatural">Menor natural</option><option value="MenorCombinado">Menor combinado</option><option value="MenorMelodico">Menor melódico</option><option value="MenorArmonico">Menor armónico</option></select></label>
+                    <label class="form-field"><span>TONO RECOMENDADO <small>· OPCIONAL</small></span><select class="admin-input" @bind="alabanza.TonoBase"><option value="">Sin recomendar</option>@foreach (var key in TonosDisponibles) { <option value="@key">@key</option> }</select></label>
+                </div>
+                <label class="form-field"><span>VIDEO DE REFERENCIA <small>· OPCIONAL</small></span><input class="admin-input" maxlength="500" @bind="alabanza.VideoUrl" placeholder="https://youtube.com/watch?v=..." /><small class="field-help">Un enlace de YouTube aparecerá junto a la canción.</small></label>
+
+                <div class="editor-section-heading lyrics-heading"><span>02</span><div><h2>Letra y acordes</h2><p>El marcador se coloca antes de la sílaba donde debe sonar.</p></div></div>
+                <textarea id="song-body" class="admin-input lyrics-editor" maxlength="30000" @bind="alabanza.Cuerpo" @bind:event="oninput"></textarea>
+                <div class="marker-toolbar"><div class="marker-label">INSERTAR GRADO</div><div class="marker-buttons">@for (var degree = 1; degree <= 7; degree++) { var value = degree; <button type="button" class="marker-button" @onclick="() => InsertarGrado(value)">@("{" + value + CalidadEtiqueta + "}")</button> }</div>
+                    <label class="form-field quality-select"><span>CALIDAD / EXTENSIÓN</span><select class="admin-input" @bind="calidadMarcador"><option value="">Triada de la escala</option><option value="M">M · mayor</option><option value="m">m · menor</option><option value="5">5 · quinta</option><option value="7">7 · séptima</option><option value="maj7">maj7 · séptima mayor</option><option value="m7">m7 · menor séptima</option><option value="mMaj7">mMaj7 · menor con séptima mayor</option><option value="7#5">7#5 · séptima aumentada</option><option value="maj7#5">maj7#5</option><option value="dim7">dim7 · disminuido séptima</option><option value="m7b5">m7b5 · semidisminuido</option><option value="6">6 · sexta</option><option value="m6">m6 · menor sexta</option><option value="6/9">6/9</option><option value="m6/9">m6/9</option><option value="9">9 · novena</option><option value="maj9">maj9 · novena mayor</option><option value="m9">m9 · menor novena</option><option value="mMaj9">mMaj9</option><option value="add9">add9 · novena añadida</option><option value="sus2">sus2 · suspendido</option><option value="sus4">sus4 · suspendido</option><option value="7sus4">7sus4</option><option value="dim">dim · disminuido</option><option value="aug">aug · aumentado</option><option value="7b9">7b9</option><option value="7#9">7#9</option><option value="7#11">7#11</option><option value="7b13">7b13</option><option value="11">11 · oncena</option><option value="m11">m11</option><option value="13">13 · trecena</option></select></label>
+                    <button type="button" class="marker-shortcut" @onclick='() => InsertarMarcador("{3M}")'>Tercera mayor <code>{3M}</code></button>
+                    <button type="button" class="marker-clear" @onclick="LimpiarLetra">Limpiar letra <span>×</span></button>
+                </div>
+                <div class="marker-help"><strong>Guía rápida</strong><span><code>{1}</code> triada del grado I</span><span><code>{3M}</code> grado III con triada mayor</span><span><code>{1:maj7}</code> grado I con séptima mayor</span><span><code>{5:9}</code> grado V con novena</span></div>
+                @if (!string.IsNullOrWhiteSpace(mensajeError)) { <p class="form-feedback error-feedback">@mensajeError</p> }
+                <button class="button-primary editor-save" @onclick="Guardar">Guardar cambios <span>↗</span></button>
+                <button class="delete-trigger" @onclick="() => mostrarConfirmacion = true">Eliminar esta alabanza <span>↗</span></button>
+            </section>
+
+            <aside class="editor-preview-column"><div class="preview-sticky">
+                <div class="preview-heading"><div><p class="eyebrow">SE ACTUALIZA AL ESCRIBIR</p><h2>Vista previa</h2></div><select aria-label="Vista previa en tono" @bind="tonoPreview"><option value="grados">Grados</option>@foreach (var key in TonosDisponibles) { <option value="@key">@key</option> }</select></div>
+                <div class="preview-song-head"><span class="preview-scale">@(alabanza.Modo ?? "Mayor")</span><h3>@alabanza.Nombre</h3><p>@alabanza.Autor</p></div>
+                <div class="preview-sheet"><SongSheet Cuerpo="alabanza.Cuerpo" Modo="@(alabanza.Modo ?? "Mayor")" TonoNotas="TonoPreviewReal" TonoSeleccionado="tonoPreview" /></div>
+                <div class="preview-foot"><span>GRADOCERO / VISTA DE CANCIÓN</span><span>✳</span></div>
+            </div></aside>
+        </div>
     </div>
+}
 
-    <div class="form-body">
-        <h2 class="form-subtitulo">Editar Alabanza</h2>
-
-        <div class="form-field">
-            <label class="form-label">TÍTULO</label>
-            <input class="form-input" placeholder="Ej: Cuán Grande es Él"
-                   @bind="alabanza.Nombre" />
-        </div>
-
-        <div class="form-field">
-            <label class="form-label">AUTOR / ARTISTA</label>
-            <input class="form-input" placeholder="Ej: Marcos Witt"
-                   @bind="alabanza.Autor" />
-        </div>
-
-        <div class="form-field">
-            <label class="form-label">MODO</label>
-            <select class="form-input form-select" @onchange="CambiarModo">
-                <option value="false" selected="@(!alabanza.Modo)">Mayor</option>
-                <option value="true" selected="@(alabanza.Modo)">Menor Armónico</option>
-            </select>
-        </div>
-
-        <div class="form-field">
-            <label class="form-label">CUERPO DE LA ALABANZA</label>
-            <textarea id="cuerpoTextarea" class="form-input form-textarea"
-                      placeholder="Pegar o escribir letra de la alabanza..."
-                      @bind="alabanza.Cuerpo"></textarea>
-
-            <div class="form-grados">
-                @foreach (var g in new[] { "1", "2", "3", "4", "5", "6", "7" })
-                {
-                    <button type="button" class="form-grado-btn"
-                            @onclick="() => InsertarGrado(g)">
-                        @("{" + g + "}")
-                    </button>
-                }
-                <button type="button" class="form-limpiar-btn"
-                        @onclick="() => alabanza.Cuerpo = string.Empty">
-                    🗑 Limpiar
-                </button>
-            </div>
-        </div>
-
-        @if (!string.IsNullOrEmpty(mensajeError))
-        {
-            <p class="form-error">@mensajeError</p>
-        }
-
-        <button class="form-btn" @onclick="Guardar">Actualizar 💾</button>
-
-        <div class="form-instrucciones">
-            <p class="form-inst-titulo">🔧 Instrucciones de Marcado</p>
-            <p class="form-inst-texto">Inserta marcadores numéricos entre llaves donde desees colocar los acordes.</p>
-            <div class="form-inst-ejemplo">
-                <code>{1}, {4}, {5}</code>
-                <p>Usa números para representar los grados (I, IV, V).</p>
-            </div>
-            <div class="form-inst-ejemplo">
-                <code>Dios de lo im{1}posible...</code>
-                <p>El marcador aparecerá justo encima del texto.</p>
-            </div>
-        </div>
-        <button class="form-btn-eliminar" @onclick="Eliminar">🗑 Eliminar Alabanza</button>
+@if (mostrarConfirmacion && alabanza is not null)
+{
+    <div class="modal-scrim" role="presentation">
+        <section class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+            <span class="confirm-icon">!</span><p class="eyebrow">ELIMINAR DEL REPERTORIO</p><h2 id="delete-title">¿Eliminar “@alabanza.Nombre”?</h2><p>Esta canción y su puntuación desaparecerán de la biblioteca. Esta acción no se puede deshacer.</p>
+            <div class="confirm-actions"><button class="button-quiet" @onclick="() => mostrarConfirmacion = false">Conservar canción</button><button class="button-danger" @onclick="Eliminar">Sí, eliminar</button></div>
+        </section>
     </div>
-</div>
+}
 
 @code {
-    [Parameter]
-    public int Id { get; set; }
+    [Parameter] public int Id { get; set; }
+    private Alabanza? alabanza;
+    private string mensajeError = string.Empty;
+    private string calidadMarcador = string.Empty;
+    private string tonoPreview = "grados";
+    private bool mostrarConfirmacion;
+    private int idCargado;
+    private string CalidadEtiqueta => string.IsNullOrEmpty(calidadMarcador) ? string.Empty : calidadMarcador is "M" or "m" ? calidadMarcador : ":" + calidadMarcador;
+    private string TonoPreviewReal => tonoPreview != "grados" ? tonoPreview : (alabanza?.TonoBase ?? (alabanza?.Modo?.StartsWith("Menor") == true ? "Cm" : "C"));
+    private string[] TonosDisponibles => alabanza?.Modo?.StartsWith("Menor") == true ? TransposicionService.TonosMenores : TransposicionService.TonosMayores;
 
-    private Alabanza alabanza = new();
-    private string mensajeError = "";
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnParametersSetAsync()
     {
-        if (firstRender)
-        {
-            if (!Sesion.EstaLogueado)
-            {
-                Navigation.NavigateTo("/admin/login");
-                return;
-            }
-
-            alabanza = await DB.Alabanzas.FindAsync(Id) ?? new();
-            StateHasChanged();
-        }
+        if (idCargado == Id) return;
+        idCargado = Id;
+        mensajeError = string.Empty;
+        mostrarConfirmacion = false;
+        calidadMarcador = string.Empty;
+        alabanza = await DB.Alabanzas.FirstOrDefaultAsync(song => song.Id == Id);
+        if (alabanza is not null) tonoPreview = string.IsNullOrWhiteSpace(alabanza.TonoBase) ? "grados" : alabanza.TonoBase;
     }
 
-    private void CambiarModo(ChangeEventArgs e)
-    {
-        alabanza.Modo = e.Value?.ToString() == "true";
-    }
+    private void LimpiarTono() { if (alabanza is not null) alabanza.TonoBase = string.Empty; tonoPreview = "grados"; }
+    private void LimpiarLetra() { if (alabanza is not null) alabanza.Cuerpo = string.Empty; }
+    private async Task InsertarGrado(int degree) => await JS.InvokeVoidAsync("insertarEnCursor", "song-body", "{" + degree + CalidadEtiqueta + "}");
+    private async Task InsertarMarcador(string marker) => await JS.InvokeVoidAsync("insertarEnCursor", "song-body", marker);
 
     private async Task Guardar()
     {
-        if (string.IsNullOrWhiteSpace(alabanza.Nombre) ||
-            string.IsNullOrWhiteSpace(alabanza.Autor) ||
-            string.IsNullOrWhiteSpace(alabanza.Cuerpo))
+        if (alabanza is null) return;
+        mensajeError = string.Empty;
+        if (string.IsNullOrWhiteSpace(alabanza.Nombre) || string.IsNullOrWhiteSpace(alabanza.Autor) || string.IsNullOrWhiteSpace(alabanza.Cuerpo))
         {
-            mensajeError = "Todos los campos son obligatorios.";
+            mensajeError = "Completa el título, el autor y la letra antes de guardar.";
             return;
         }
-
-        DB.Alabanzas.Update(alabanza);
+        if (alabanza.VideoUrl?.Length > 0 && !EsEnlaceYouTube(alabanza.VideoUrl))
+        {
+            mensajeError = "Usa un enlace válido de YouTube o youtu.be, o deja el campo vacío.";
+            return;
+        }
         await DB.SaveChangesAsync();
         Navigation.NavigateTo("/admin/panel");
-    }
-
-    [Inject] IJSRuntime JS { get; set; } = default!;
-
-    private async Task InsertarGrado(string grado)
-    {
-        await JS.InvokeVoidAsync("insertarEnCursor", "cuerpoTextarea", "{" + grado + "}");
     }
 
     private async Task Eliminar()
     {
+        if (alabanza is null) return;
         DB.Alabanzas.Remove(alabanza);
         await DB.SaveChangesAsync();
         Navigation.NavigateTo("/admin/panel");
     }
+
+    private static bool EsEnlaceYouTube(string raw) => Uri.TryCreate(raw, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && new[] { "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be" }.Contains(uri.Host, StringComparer.OrdinalIgnoreCase)
+        && Regex.IsMatch(uri.AbsoluteUri, @"(youtube\.com/(watch\?v=|embed/|shorts/)|youtu\.be/)[A-Za-z0-9_-]{6,20}", RegexOptions.IgnoreCase);
 }

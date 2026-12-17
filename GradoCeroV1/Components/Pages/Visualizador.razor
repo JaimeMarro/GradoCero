@@ -1,148 +1,239 @@
-﻿@using GradoCeroV1.Data
+@page "/visualizador/{Id:int}"
+@using System.Text.RegularExpressions
+@using GradoCeroV1.Components.Shared
+@using GradoCeroV1.Data
 @using GradoCeroV1.Models
 @using GradoCeroV1.Services
-@using System.Text.RegularExpressions
-@page "/visualizador/{Id:int}"
-<PageTitle>@(alabanza?.Nombre ?? "GradoCero"), @(alabanza?.Autor ?? "") - Acordes - GradoCero</PageTitle>
-@rendermode InteractiveServer
 @inject AppDbContext DB
 @inject TransposicionService Transposicion
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
-<HeadContent>
-    <meta name="description" content="Acordes de @(alabanza?.Nombre ?? "") de @(alabanza?.Autor ?? "") en GradoCero" />
-</HeadContent>
-
-@if (alabanza == null)
+@if (Cargando)
 {
-    <div class="viz-loading">
-        <p>Cargando...</p>
-    </div>
+    <section class="not-found-page" role="status"><p class="eyebrow">ABRIENDO LA PARTITURA</p><h1>Preparando la alabanza…</h1></section>
+}
+else if (alabanza is null)
+{
+    <PageTitle>Canción no encontrada — GradoCero</PageTitle>
+    <section class="not-found-page"><span class="not-found-glyph">♪</span><p class="eyebrow">ESTA PÁGINA NO ESTÁ EN EL REPERTORIO</p><h1>No encontramos esa alabanza.</h1><a class="button-primary" href="/">Volver a la biblioteca <span>↗</span></a></section>
 }
 else
 {
-    <div class="viz-container">
-        <div class="viz-header">
-            <button class="viz-back" @onclick='() => Navigation.NavigateTo("/")'>‹</button>
-            <h1 class="viz-titulo">GradoCero</h1>
-            <div style="width:24px"></div>
-        </div>
+    <PageTitle>@alabanza.Nombre · acordes de @alabanza.Autor — GradoCero</PageTitle>
+    <HeadContent><meta name="description" content="Acordes de @alabanza.Nombre de @alabanza.Autor. Cambia el tono, consulta la digitación y copia la letra." /></HeadContent>
+    <div class="visualizer-page">
+        <div class="viz-breadcrumb"><a href="/">Biblioteca</a><span>/</span><span>@alabanza.Nombre</span></div>
+        <section class="viz-title-row">
+            <div>
+                <p class="eyebrow"><span class="eyebrow-dot"></span> PARTITURA ABIERTA</p>
+                <h1>@alabanza.Nombre</h1>
+                <div class="viz-byline"><span>@alabanza.Autor</span><span class="song-scale @(EsMenor ? "scale-minor" : "scale-major")">@NombreEscala</span>@if (!string.IsNullOrWhiteSpace(alabanza.TonoBase)) { <span class="recommended-key"><span>✦</span> Tono recomendado: <strong>@alabanza.TonoBase</strong></span> }</div>
+            </div>
+            <button class="vote-button @(YaPuntuo ? "vote-selected" : "")" @onclick="Puntuar" disabled="@(!VotoConsultado || YaPuntuo || VotoEnCurso)" aria-label="@(YaPuntuo ? "Ya apoyaste esta alabanza" : "Apoyar esta alabanza")">
+                <span class="vote-heart">♥</span><span><strong>@(YaPuntuo ? "Gracias" : !VotoConsultado ? "Comprobando…" : VotoEnCurso ? "Registrando…" : "Me acompaña")</strong><small>@alabanza.Puntuacion apoyos</small></span>
+            </button>
+        </section>
 
-        <div class="viz-info">
-            <div class="viz-nombre-borde"></div>
-            <h2 class="viz-nombre">@alabanza.Nombre</h2>
-            <p class="viz-autor">@alabanza?.Autor?.ToUpper()</p>
-        </div>
+        <section class="viz-toolbar" aria-label="Controles de la canción">
+            <div class="toolbar-group key-group">
+                <label for="key-select">TONO</label>
+                <select id="key-select" value="@tonoSeleccionado" @onchange="CambiarTono">
+                    <option value="grados">Mostrar grados</option>
+                    @foreach (var key in ClavesDisponibles) { <option value="@key">@key</option> }
+                </select>
+            </div>
+            <button class="toolbar-toggle @(MostrarAcordes ? "toggle-active" : "")" @onclick="() => MostrarAcordes = !MostrarAcordes">
+                <span class="toggle-icon">@(MostrarAcordes ? "♫" : "Aa")</span>@(MostrarAcordes ? "Acordes visibles" : "Solo letra")
+            </button>
+            <div class="toolbar-spacer"></div>
+            <button class="toolbar-copy" @onclick="() => CopiarLetra(false)"><span>↗</span> Copiar letra</button>
+            <button class="toolbar-copy copy-strong" @onclick="() => CopiarLetra(true)"><span>⌘</span> Copiar con acordes</button>
+        </section>
+        @if (!string.IsNullOrWhiteSpace(mensajeEstado)) { <p class="copy-status" role="status">@mensajeEstado</p> }
 
-        <div class="viz-controles">
-            <select class="viz-selector" @onchange="CambiarTono">
-                <option value="grados">Grados</option>
-                @if (!alabanza.Modo)
+        <div class="viz-workspace">
+            <section class="sheet-column">
+                <div class="sheet-caption"><span>CANCIÓN / @alabanza.Id.ToString("000")</span><span>@(tonoSeleccionado == "grados" ? "VISTA POR GRADOS" : $"TONO {tonoSeleccionado.ToUpperInvariant()}")</span></div>
+                <div class="sheet-card">
+                    <SongSheet Cuerpo="alabanza.Cuerpo" Modo="@(alabanza.Modo ?? "Mayor")"
+                               TonoNotas="TonoParaCalcular" TonoSeleccionado="tonoSeleccionado"
+                               MostrarAcordes="MostrarAcordes" AcordeSeleccionado="SeleccionarAcorde" />
+                </div>
+                <div class="sheet-tip"><span>⌁</span> Toca un acorde en la letra para ver su digitación.</div>
+            </section>
+
+            <aside class="viz-aside">
+                @if (AcordeActivo is not null)
                 {
-                    <option value="C">C</option>
-                    <option value="Db">Db</option>
-                    <option value="D">D</option>
-                    <option value="Eb">Eb</option>
-                    <option value="E">E</option>
-                    <option value="F">F</option>
-                    <option value="F#">F#</option>
-                    <option value="G">G</option>
-                    <option value="G#">G#</option>
-                    <option value="A">A</option>
-                    <option value="Bb">Bb</option>
-                    <option value="B">B</option>
+                    <PianoChord Acorde="AcordeActivo" />
                 }
                 else
                 {
-                    <option value="Cm">Cm</option>
-                    <option value="C#m">C#m</option>
-                    <option value="Dm">Dm</option>
-                    <option value="Ebm">Ebm</option>
-                    <option value="Em">Em</option>
-                    <option value="Fm">Fm</option>
-                    <option value="F#m">F#m</option>
-                    <option value="Gm">Gm</option>
-                    <option value="G#m">G#m</option>
-                    <option value="Am">Am</option>
-                    <option value="A#m">A#m</option>
-                    <option value="Bm">Bm</option>
+                    <div class="aside-intro"><span class="aside-index">01 / DIGITACIÓN</span><div class="mini-keyboard" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b><b></b><b></b></div><h2>El acorde,<br /><em>tecla por tecla.</em></h2><p>Elige una nota en la letra y aquí verás qué teclas forman el acorde.</p></div>
                 }
-            </select>
-            <span class="viz-modo">@(alabanza.Modo ? "MENOR" : "MAYOR")</span>
-        </div>
-
-        <div class="viz-cuerpo">
-            @foreach (var linea in alabanza.Cuerpo.Split('\n'))
-            {
-                @if (linea.StartsWith("["))
+                @if (!string.IsNullOrWhiteSpace(UrlVideoEmbed))
                 {
-                    <p class="viz-seccion">@linea.Trim('[', ']')</p>
-                }
-                else if (linea.StartsWith("("))
-                {
-                    <p class="viz-anotacion">@linea</p>
+                    <div class="video-card">
+                        <div class="video-label"><span>PARA ESCUCHAR</span><span class="video-play">▶</span></div>
+                        <div class="video-frame"><iframe src="@UrlVideoEmbed" title="Video de @alabanza.Nombre" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+                        <p class="video-caption">Una referencia para escuchar y preparar.</p>
+                    </div>
                 }
                 else
                 {
-                    <p class="viz-linea">@RenderLinea(linea)</p>
+                    <div class="aside-note"><span class="aside-note-glyph">✳</span><div><strong>@NombreEscala</strong><p>El mismo mapa armónico, en cualquier tonalidad.</p></div></div>
                 }
-            }
+            </aside>
         </div>
     </div>
 }
-@code {
-    [Parameter]
-    public int Id { get; set; }
 
+@code {
+    [Parameter] public int Id { get; set; }
     private Alabanza? alabanza;
+    private bool Cargando = true;
     private string tonoSeleccionado = "grados";
-    private string[] acordesActuales = { "1", "2", "3", "4", "5", "6", "7" };
+    private bool MostrarAcordes = true;
+    private bool YaPuntuo;
+    private bool VotoConsultado;
+    private bool VotoEnCurso;
+    private string mensajeEstado = string.Empty;
+    private TransposicionService.Acorde? AcordeActivo;
+    private int? idCargado;
+    private int idVotoConsultado;
+    private string TonoParaCalcular => tonoSeleccionado == "grados"
+        ? (alabanza?.TonoBase ?? (EsMenor ? "Cm" : "C"))
+        : tonoSeleccionado;
+    private bool EsMenor => alabanza?.Modo?.StartsWith("Menor", StringComparison.OrdinalIgnoreCase) == true || alabanza?.TonoBase?.EndsWith('m') == true;
+    private string NombreEscala => alabanza?.Modo switch
+    {
+        "MenorNatural" => "Menor natural", "MenorArmonico" => "Menor armónico", "MenorMelodico" => "Menor melódico",
+        "MenorCombinado" => "Menor combinado", _ => "Mayor"
+    };
+    private string[] ClavesDisponibles => EsMenor ? TransposicionService.TonosMenores : TransposicionService.TonosMayores;
+    private string? UrlVideoEmbed => ObtenerUrlYouTubeEmbed(alabanza?.VideoUrl);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var idSolicitado = Id;
+        if (idCargado == idSolicitado) return;
+        idCargado = idSolicitado;
+        Cargando = true;
+        alabanza = null;
+        YaPuntuo = false;
+        VotoConsultado = false;
+        idVotoConsultado = 0;
+        mensajeEstado = string.Empty;
+        AcordeActivo = null;
+        tonoSeleccionado = "grados";
+
+        var alabanzaCargada = await DB.Alabanzas.AsNoTracking()
+            .FirstOrDefaultAsync(song => song.Id == idSolicitado);
+        if (idCargado != idSolicitado) return;
+        alabanza = alabanzaCargada;
+        Cargando = false;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (alabanza is not null && idVotoConsultado != alabanza.Id)
         {
-            alabanza = await DB.Alabanzas.FindAsync(Id);
-            acordesActuales = Transposicion.ObtenerAcordes(tonoSeleccionado);
-            StateHasChanged();
+            var idConsultado = alabanza.Id;
+            idVotoConsultado = idConsultado;
+            var yaPuntuo = await JS.InvokeAsync<bool>("gradoCeroVotes.has", idConsultado);
+            if (alabanza?.Id == idConsultado && idVotoConsultado == idConsultado)
+            {
+                YaPuntuo = yaPuntuo;
+                VotoConsultado = true;
+                StateHasChanged();
+            }
         }
     }
 
-    private void CambiarTono(ChangeEventArgs e)
+    private void CambiarTono(ChangeEventArgs args)
     {
-        tonoSeleccionado = e.Value?.ToString() ?? "grados";
-        acordesActuales = Transposicion.ObtenerAcordes(tonoSeleccionado);
+        tonoSeleccionado = args.Value?.ToString() ?? "grados";
+        AcordeActivo = null;
     }
 
-    private RenderFragment RenderLinea(string linea)
+    private Task SeleccionarAcorde(TransposicionService.Acorde acorde)
     {
-        var partes = Regex.Split(linea, @"(\{\d+\})");
+        AcordeActivo = acorde;
+        return Task.CompletedTask;
+    }
 
-        return builder =>
+    private async Task Puntuar()
+    {
+        if (alabanza is null || alabanza.Id != Id || !VotoConsultado || YaPuntuo || VotoEnCurso) return;
+
+        var idVotado = alabanza.Id;
+        VotoEnCurso = true;
+        var reservaDeVoto = false;
+        try
         {
-            foreach (var parte in partes)
+            reservaDeVoto = await JS.InvokeAsync<bool>("gradoCeroVotes.begin", idVotado);
+            if (!reservaDeVoto)
             {
-                var match = Regex.Match(parte, @"\{(\d+)\}");
-                if (match.Success)
-                {
-                    int grado = int.Parse(match.Groups[1].Value) - 1;
-                    string acorde = grado >= 0 && grado < acordesActuales.Length
-                        ? acordesActuales[grado]
-                        : "?";
-
-                    builder.OpenElement(0, "span");
-                    builder.AddAttribute(1, "style", "position:relative; display:inline-block; padding-top:1.6em;");
-                    builder.OpenElement(2, "span");
-                    builder.AddAttribute(3, "style", "position:absolute; bottom:100%; color:#f5c518; font-size:0.9em; font-weight:700; white-space:nowrap; text-shadow: 0 0 8px rgba(245,197,24,0.6);");
-                    builder.AddContent(4, acorde); // ← esta línea faltaba
-                    builder.CloseElement();
-                    builder.CloseElement();
-                }
-                else
-                {
-                    builder.AddContent(0, parte);
-                }
+                if (alabanza?.Id == idVotado)
+                    YaPuntuo = await JS.InvokeAsync<bool>("gradoCeroVotes.has", idVotado);
+                return;
             }
-        };
+
+            var actualizadas = await DB.Alabanzas
+                .Where(song => song.Id == idVotado)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(song => song.Puntuacion, song => song.Puntuacion + 1));
+            if (actualizadas == 0) return;
+
+            if (alabanza?.Id == idVotado)
+            {
+                YaPuntuo = true;
+                alabanza.Puntuacion++;
+            }
+
+            await JS.InvokeVoidAsync("gradoCeroVotes.mark", idVotado);
+            reservaDeVoto = false;
+        }
+        finally
+        {
+            if (reservaDeVoto)
+            {
+                try { await JS.InvokeVoidAsync("gradoCeroVotes.cancel", idVotado); }
+                catch (JSDisconnectedException) { }
+            }
+            VotoEnCurso = false;
+        }
+    }
+
+    private async Task CopiarLetra(bool conAcordes)
+    {
+        if (alabanza is null) return;
+        var copyTone = tonoSeleccionado == "grados" ? (alabanza.TonoBase ?? (EsMenor ? "Cm" : "C")) : tonoSeleccionado;
+        var scale = TransposicionService.ObtenerTipoEscala(alabanza.Modo);
+        var content = Regex.Replace(alabanza.Cuerpo, @"\{([^{}]+)\}", match =>
+        {
+            var marker = match.Groups[1].Value;
+            if (!TransposicionService.EsMarcadorAcorde(marker)) return string.Empty;
+            return conAcordes ? Transposicion.ResolverAcorde(copyTone, scale, marker).Nombre : string.Empty;
+        });
+        var copied = await JS.InvokeAsync<bool>("copiarTexto", content);
+        mensajeEstado = copied
+            ? conAcordes ? $"Copiado con acordes en {copyTone}." : "Letra copiada sin acordes."
+            : "No se pudo copiar. Selecciona la letra y vuelve a intentarlo.";
+    }
+
+    private static string? ObtenerUrlYouTubeEmbed(string? raw)
+    {
+        if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")) return null;
+        var host = uri.Host.ToLowerInvariant();
+        string? id = null;
+        if (host is "youtu.be" or "www.youtu.be") id = uri.AbsolutePath.Trim('/').Split('/').FirstOrDefault();
+        else if (host is "youtube.com" or "www.youtube.com" or "m.youtube.com" or "music.youtube.com")
+        {
+            if (uri.AbsolutePath.Equals("/watch", StringComparison.OrdinalIgnoreCase)) id = System.Web.HttpUtility.ParseQueryString(uri.Query).Get("v");
+            else if (uri.AbsolutePath.StartsWith("/embed/", StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath.StartsWith("/shorts/", StringComparison.OrdinalIgnoreCase)) id = uri.AbsolutePath.Split('/').LastOrDefault();
+        }
+        return !string.IsNullOrWhiteSpace(id) && Regex.IsMatch(id, @"^[A-Za-z0-9_-]{6,20}$") ? $"https://www.youtube-nocookie.com/embed/{id}" : null;
     }
 }

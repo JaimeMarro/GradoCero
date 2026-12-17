@@ -1,123 +1,88 @@
-﻿@using GradoCeroV1.Data
+@page "/admin/agregar"
+@using System.Text.RegularExpressions
+@using Microsoft.AspNetCore.Authorization
+@using GradoCeroV1.Data
 @using GradoCeroV1.Models
 @using GradoCeroV1.Services
-@page "/admin/agregar"
-@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrator")]
 @inject AppDbContext DB
 @inject NavigationManager Navigation
-@inject EstadoSesion Sesion
+@inject IJSRuntime JS
 
-<div class="form-container">
-    <div class="form-header">
-        <button class="form-back" @onclick='() => Navigation.NavigateTo("/admin/panel")'>‹</button>
-        <h1 class="form-titulo">GradoCero</h1>
-        <div style="width:24px"></div>
-    </div>
+<PageTitle>Nueva alabanza — GradoCero</PageTitle>
+<div class="admin-page editor-page">
+    <div class="admin-breadcrumb"><a href="/admin/panel">Estudio</a><span>/</span><span>Nueva alabanza</span></div>
+    <div class="editor-heading"><div><p class="eyebrow">EL REPERTORIO CRECE</p><h1>Añade una canción.</h1><p>Cuida los datos, coloca sus acordes y comprueba el resultado antes de publicarla.</p></div><button class="button-quiet" @onclick='() => Navigation.NavigateTo("/admin/panel")'>Cancelar</button></div>
 
-    <div class="form-body">
-        <h2 class="form-subtitulo">Añadir Alabanza</h2>
-
-        <div class="form-field">
-            <label class="form-label">TÍTULO</label>
-            <input class="form-input" placeholder="Ej: Cuán Grande es Él"
-                   @bind="nueva.Nombre" />
-        </div>
-
-        <div class="form-field">
-            <label class="form-label">AUTOR / ARTISTA</label>
-            <input class="form-input" placeholder="Ej: Marcos Witt"
-                   @bind="nueva.Autor" />
-        </div>
-
-        <div class="form-field">
-            <label class="form-label">MODO</label>
-            <select class="form-input form-select" @onchange="CambiarModo">
-                <option value="false">Mayor</option>
-                <option value="true">Menor Armónico</option>
-            </select>
-        </div>
-
-        <div class="form-field">
-            <label class="form-label">CUERPO DE LA ALABANZA</label>
-            <textarea id="cuerpoTextarea" class="form-input form-textarea"
-                      placeholder="Pegar o escribir letra de la alabanza..."
-                      @bind="nueva.Cuerpo"></textarea>
-                      <div class="form-grados">
-    @foreach (var g in new[] { "1", "2", "3", "4", "5", "6", "7" })
-    {
-                    <button type="button" class="form-grado-btn"
-                            @onclick="() => InsertarGrado(g)">
-                        @("{" + g + "}")
-                    </button>
-    }
-    <button type="button" class="form-limpiar-btn"
-            @onclick="() => nueva.Cuerpo = string.Empty">
-        🗑 Limpiar
-    </button>
-</div>
-        </div>
-
-        @if (!string.IsNullOrEmpty(mensajeError))
-        {
-            <p class="form-error">@mensajeError</p>
-        }
-
-        <button class="form-btn" @onclick="Guardar">Guardar 💾</button>
-
-        <div class="form-instrucciones">
-            <p class="form-inst-titulo">🔧 Instrucciones de Marcado</p>
-            <p class="form-inst-texto">Inserta marcadores numéricos entre llaves donde desees colocar los acordes.</p>
-            <div class="form-inst-ejemplo">
-                <code>{1}, {4}, {5}</code>
-                <p>Usa números para representar los grados (I, IV, V).</p>
+    <div class="editor-layout">
+        <section class="editor-form-card">
+            <div class="editor-section-heading"><span>01</span><div><h2>Información de la canción</h2><p>Estos datos ayudan a encontrarla y prepararla.</p></div></div>
+            <label class="form-field"><span>TÍTULO</span><input class="admin-input" maxlength="100" @bind="nueva.Nombre" placeholder="Ej. Cuán grande es Él" /></label>
+            <label class="form-field"><span>AUTOR O INTÉRPRETE</span><input class="admin-input" maxlength="100" @bind="nueva.Autor" placeholder="Ej. Marcos Witt" /></label>
+            <div class="form-two-columns">
+                <label class="form-field"><span>ESCALA</span><select class="admin-input" @bind="nueva.Modo" @bind:after="LimpiarTono"><option value="Mayor">Mayor</option><option value="MenorNatural">Menor natural</option><option value="MenorCombinado">Menor combinado</option><option value="MenorMelodico">Menor melódico</option><option value="MenorArmonico">Menor armónico</option></select></label>
+                <label class="form-field"><span>TONO RECOMENDADO <small>· OPCIONAL</small></span><select class="admin-input" @bind="nueva.TonoBase"><option value="">Sin recomendar</option>@foreach (var key in TonosDisponibles) { <option value="@key">@key</option> }</select></label>
             </div>
-            <div class="form-inst-ejemplo">
-                <code>Dios de lo im{1}posible...</code>
-                <p>El marcador aparecerá justo encima del texto.</p>
+            <label class="form-field"><span>VIDEO DE REFERENCIA <small>· OPCIONAL</small></span><input class="admin-input" maxlength="500" @bind="nueva.VideoUrl" placeholder="https://youtube.com/watch?v=..." /><small class="field-help">Un enlace de YouTube aparecerá junto a la canción.</small></label>
+
+            <div class="editor-section-heading lyrics-heading"><span>02</span><div><h2>Letra y acordes</h2><p>Coloca cada acorde justo antes de la sílaba donde debe sonar.</p></div></div>
+            <textarea id="song-body" class="admin-input lyrics-editor" maxlength="30000" @bind="nueva.Cuerpo" @bind:event="oninput" placeholder="[Verso 1]&#10;Dios de lo im{1}posible...&#10;&#10;[Coro]&#10;Tu amor no fallará {4:maj7}"></textarea>
+            <div class="marker-toolbar"><div class="marker-label">INSERTAR GRADO</div><div class="marker-buttons">@for (var degree = 1; degree <= 7; degree++) { var value = degree; <button type="button" class="marker-button" @onclick="() => InsertarGrado(value)">@("{" + value + CalidadEtiqueta + "}")</button> }</div>
+                <label class="form-field quality-select"><span>CALIDAD / EXTENSIÓN</span><select class="admin-input" @bind="calidadMarcador"><option value="">Triada de la escala</option><option value="M">M · mayor</option><option value="m">m · menor</option><option value="5">5 · quinta</option><option value="7">7 · séptima</option><option value="maj7">maj7 · séptima mayor</option><option value="m7">m7 · menor séptima</option><option value="mMaj7">mMaj7 · menor con séptima mayor</option><option value="7#5">7#5 · séptima aumentada</option><option value="maj7#5">maj7#5</option><option value="dim7">dim7 · disminuido séptima</option><option value="m7b5">m7b5 · semidisminuido</option><option value="6">6 · sexta</option><option value="m6">m6 · menor sexta</option><option value="6/9">6/9</option><option value="m6/9">m6/9</option><option value="9">9 · novena</option><option value="maj9">maj9 · novena mayor</option><option value="m9">m9 · menor novena</option><option value="mMaj9">mMaj9</option><option value="add9">add9 · novena añadida</option><option value="sus2">sus2 · suspendido</option><option value="sus4">sus4 · suspendido</option><option value="7sus4">7sus4</option><option value="dim">dim · disminuido</option><option value="aug">aug · aumentado</option><option value="7b9">7b9</option><option value="7#9">7#9</option><option value="7#11">7#11</option><option value="7b13">7b13</option><option value="11">11 · oncena</option><option value="m11">m11</option><option value="13">13 · trecena</option></select></label>
+                <button type="button" class="marker-shortcut" @onclick='() => InsertarMarcador("{3M}")'>Tercera mayor <code>{3M}</code></button>
+                <button type="button" class="marker-clear" @onclick="LimpiarLetra">Limpiar letra <span>×</span></button>
             </div>
-        </div>
+            <div class="marker-help"><strong>Guía rápida</strong><span><code>{1}</code> triada del grado I</span><span><code>{3M}</code> grado III con triada mayor</span><span><code>{1:maj7}</code> grado I con séptima mayor</span><span><code>{5:9}</code> grado V con novena</span></div>
+            @if (!string.IsNullOrWhiteSpace(mensajeError)) { <p class="form-feedback error-feedback">@mensajeError</p> }
+            <button class="button-primary editor-save" @onclick="Guardar">Guardar alabanza <span>↗</span></button>
+        </section>
+
+        <aside class="editor-preview-column">
+            <div class="preview-sticky">
+                <div class="preview-heading"><div><p class="eyebrow">SE ACTUALIZA AL ESCRIBIR</p><h2>Vista previa</h2></div><select aria-label="Vista previa en tono" @bind="tonoPreview"><option value="grados">Grados</option>@foreach (var key in TonosDisponibles) { <option value="@key">@key</option> }</select></div>
+                <div class="preview-song-head"><span class="preview-scale">@(nueva.Modo ?? "Mayor")</span><h3>@(string.IsNullOrWhiteSpace(nueva.Nombre) ? "Título de la alabanza" : nueva.Nombre)</h3><p>@(string.IsNullOrWhiteSpace(nueva.Autor) ? "Autor o intérprete" : nueva.Autor)</p></div>
+                <div class="preview-sheet">@if (string.IsNullOrWhiteSpace(nueva.Cuerpo)) { <p class="preview-placeholder">La letra aparecerá aquí.<br />Agrega un marcador y mira cómo se alinea con la canción.</p> } else { <SongSheet Cuerpo="nueva.Cuerpo" Modo="@(nueva.Modo ?? "Mayor")" TonoNotas="TonoPreviewReal" TonoSeleccionado="tonoPreview" /> }</div>
+                <div class="preview-foot"><span>GRADOCERO / VISTA DE CANCIÓN</span><span>✳</span></div>
+            </div>
+        </aside>
     </div>
 </div>
+
 @code {
-    private Alabanza nueva = new();
-    private string mensajeError = "";
+    private Alabanza nueva = new() { Modo = "Mayor", Cuerpo = string.Empty };
+    private string mensajeError = string.Empty;
+    private string calidadMarcador = string.Empty;
+    private string tonoPreview = "grados";
+    private string CalidadEtiqueta => string.IsNullOrEmpty(calidadMarcador) ? string.Empty : calidadMarcador == "M" || calidadMarcador == "m" ? calidadMarcador : ":" + calidadMarcador;
+    private string TonoPreviewReal => tonoPreview != "grados" ? tonoPreview : (nueva.TonoBase ?? (nueva.Modo?.StartsWith("Menor") == true ? "Cm" : "C"));
+    private string[] TonosDisponibles => nueva.Modo?.StartsWith("Menor") == true ? TransposicionService.TonosMenores : TransposicionService.TonosMayores;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            if (!Sesion.EstaLogueado)
-            {
-                Navigation.NavigateTo("/admin/login");
-                return;
-            }
-        }
-    }
+    private void LimpiarTono() { nueva.TonoBase = string.Empty; tonoPreview = "grados"; }
+    private void LimpiarLetra() => nueva.Cuerpo = string.Empty;
+    private async Task InsertarGrado(int degree) => await JS.InvokeVoidAsync("insertarEnCursor", "song-body", "{" + degree + CalidadEtiqueta + "}");
+    private async Task InsertarMarcador(string marker) => await JS.InvokeVoidAsync("insertarEnCursor", "song-body", marker);
 
     private async Task Guardar()
     {
-        if (string.IsNullOrWhiteSpace(nueva.Nombre) ||
-            string.IsNullOrWhiteSpace(nueva.Autor) ||
-            string.IsNullOrWhiteSpace(nueva.Cuerpo))
+        mensajeError = string.Empty;
+        if (string.IsNullOrWhiteSpace(nueva.Nombre) || string.IsNullOrWhiteSpace(nueva.Autor) || string.IsNullOrWhiteSpace(nueva.Cuerpo))
         {
-            mensajeError = "Todos los campos son obligatorios.";
+            mensajeError = "Completa el título, el autor y la letra antes de guardar.";
             return;
         }
-
+        if (nueva.VideoUrl?.Length > 0 && !EsEnlaceYouTube(nueva.VideoUrl))
+        {
+            mensajeError = "Usa un enlace válido de YouTube o youtu.be, o deja el campo vacío.";
+            return;
+        }
+        nueva.FechaCreacion = DateTime.UtcNow;
         DB.Alabanzas.Add(nueva);
         await DB.SaveChangesAsync();
         Navigation.NavigateTo("/admin/panel");
     }
 
-    [Inject] IJSRuntime JS { get; set; } = default!;
-
-    private async Task InsertarGrado(string grado)
-    {
-        await JS.InvokeVoidAsync("insertarEnCursor", "cuerpoTextarea", "{" + grado + "}");
-    }
-
-    private void CambiarModo(ChangeEventArgs e)
-    {
-        nueva.Modo = e.Value?.ToString() == "true";
-    }
+    private static bool EsEnlaceYouTube(string raw) => Uri.TryCreate(raw, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && new[] { "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be" }.Contains(uri.Host, StringComparer.OrdinalIgnoreCase)
+        && Regex.IsMatch(uri.AbsoluteUri, @"(youtube\.com/(watch\?v=|embed/|shorts/)|youtu\.be/)[A-Za-z0-9_-]{6,20}", RegexOptions.IgnoreCase);
 }

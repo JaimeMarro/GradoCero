@@ -1,60 +1,26 @@
-﻿@page "/admin/login"
-@rendermode InteractiveServer
-@inject NavigationManager Navigation
-@inject EstadoSesion Sesion
-@using GradoCeroV1.Services
+@page "/admin/login"
+@using Microsoft.AspNetCore.Authorization
+@attribute [AllowAnonymous]
 
-<div class="login-container">
-    <div class="login-card">
-        <h1 class="login-app-nombre">GradoCero</h1>
-        <p class="login-label">ADMIN</p>
-        <h2 class="login-titulo">Acceso Administrador</h2>
-
-        <div class="login-field">
-            <span class="login-field-icon">👤</span>
-            <input class="login-input" 
-                   @bind="usuario" 
-                   placeholder="admin" />
-        </div>
-
-        <div class="login-field">
-            <span class="login-field-icon">🔒</span>
-            <input class="login-input" 
-                   @bind="pass" 
-                   type="@(mostrarPass ? "text" : "password")"
-                   placeholder="••••••••" />
-            <span class="login-eye" @onclick="() => mostrarPass = !mostrarPass">
-                @(mostrarPass ? "🙈" : "👁️")
-            </span>
-        </div>
-
-        @if (!string.IsNullOrEmpty(mensajeError))
-        {
-            <p class="login-error">@mensajeError</p>
-        }
-
-        <button class="login-btn" @onclick="IniciarSesion">
-            Entrar →
-        </button>
+<PageTitle>Acceso de administración — GradoCero</PageTitle>
+<section class="login-page">
+    <div class="login-art" aria-hidden="true"><span class="login-art-index">ESTUDIO / 01</span><div class="login-orbit orbit-one"></div><div class="login-orbit orbit-two"></div><span class="login-art-note">G°</span><div class="login-art-keyboard"><i></i><i></i><i></i><i></i><i></i><b></b><b></b><b></b></div><p>Las canciones<br />también se afinan<br /><em>detrás del escenario.</em></p></div>
+    <div class="login-form-panel">
+        <div class="login-form-heading"><p class="eyebrow">GRADOCERO / ADMINISTRACIÓN</p><h1>Bienvenido<br /><em>de vuelta.</em></h1><p>Entra para cuidar el repertorio y dejarlo listo para compartir.</p></div>
+        <form class="login-form" action="/admin/login" method="post">
+            <AntiforgeryToken />
+            <p class="login-security-note">El acceso usa las credenciales configuradas por el administrador del servidor.</p>
+            <label class="form-field"><span>USUARIO</span><input type="text" name="username" autocomplete="username" required autofocus placeholder="Tu usuario" /></label>
+            <label class="form-field"><span>CONTRASEÑA</span><input type="password" name="password" autocomplete="current-password" required placeholder="Tu contraseña" /></label>
+            @if (error == "invalid") { <p class="form-feedback error-feedback">El usuario o la contraseña no coinciden.</p> }
+            else if (error == "configuration") { <p class="form-feedback error-feedback">Falta configurar ADMIN_USERNAME y ADMIN_PASSWORD en el entorno del servidor.</p> }
+            else if (error == "session") { <p class="form-feedback error-feedback">Tu sesión terminó. Vuelve a ingresar para continuar.</p> }
+            <button class="button-primary login-submit" type="submit">Entrar al estudio <span>↗</span></button>
+        </form>
+        <a class="login-return" href="/">← Volver a la biblioteca</a>
     </div>
-</div>
+</section>
 
 @code {
-    private string usuario = "";
-    private string pass = "";
-    private string mensajeError = "";
-    private bool mostrarPass = false;
-
-    private void IniciarSesion()
-    {
-        if (usuario == "admin" && pass == "4321")
-        {
-            Sesion.IniciarSesion();
-            Navigation.NavigateTo("/admin/panel");
-        }
-        else
-        {
-            mensajeError = "Usuario o contraseña incorrectos";
-        }
-    }
+    [SupplyParameterFromQuery(Name = "error")] public string? error { get; set; }
 }

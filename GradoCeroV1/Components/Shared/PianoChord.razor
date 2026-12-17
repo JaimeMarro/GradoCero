@@ -1,0 +1,37 @@
+@using GradoCeroV1.Services
+
+<section class="chord-diagram" aria-label="Digitación del acorde @Acorde.Nombre">
+    <div class="chord-diagram-head">
+        <div><p class="eyebrow">ASÍ SE TOCA</p><h3>@Acorde.Nombre</h3></div>
+        <span class="chord-note-count">@Acorde.Notas.Length notas</span>
+    </div>
+    <p class="chord-note-list">@string.Join(" · ", Acorde.Notas)</p>
+    <div class="piano-frame">
+        <div class="piano-keys" role="img" aria-label="Teclado con las notas del acorde @Acorde.Nombre resaltadas">
+            @for (var i = 0; i < SemitonosBlancos.Length; i++)
+            {
+                var semitone = SemitonosBlancos[i];
+                var active = EsNotaActiva(semitone);
+                var root = semitone % 12 == Acorde.Tonica;
+                <span class="piano-white @(active ? "key-active" : "") @(root ? "key-root" : "")" style="--key-index:@i"><small>@NombresBlancos[i % 7]</small></span>
+            }
+            @foreach (var black in IndicesNegras)
+            {
+                var semitone = SemitonosBlancos[black] + 1;
+                var active = EsNotaActiva(semitone);
+                var root = semitone % 12 == Acorde.Tonica;
+                var left = (black + .68) / 15d * 100d;
+                <span class="piano-black @(active ? "key-active" : "") @(root ? "key-root" : "")" style="left:@(left.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+            }
+        </div>
+        <div class="piano-range"><span>C · DO</span><span>dos octavas</span><span>C · DO</span></div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public TransposicionService.Acorde Acorde { get; set; } = default!;
+    private static readonly int[] SemitonosBlancos = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
+    private static readonly string[] NombresBlancos = ["C", "D", "E", "F", "G", "A", "B"];
+    private static readonly int[] IndicesNegras = [0, 1, 3, 4, 5, 7, 8, 10, 11, 12];
+    private bool EsNotaActiva(int semitone) => Acorde.Intervalos.Any(interval => (Acorde.Tonica + interval) % 12 == semitone % 12);
+}

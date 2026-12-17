@@ -1,11 +1,19 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@using GradoCeroV1.Components.Shared
 
-<div class="app-container">
-    @Body
+<div class="site-shell">
+    <SiteHeader />
+    <main id="contenido" class="site-main">
+        @Body
+    </main>
+    <footer class="site-footer">
+        <a class="footer-brand" href="/">GradoCero <span>·</span> acordes para servir.</a>
+        <span>Hecho para que cada canción encuentre su tono.</span>
+    </footer>
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+    Ocurrió un error al cargar la página.
+    <a href="." class="reload">Volver a cargar</a>
+    <span class="dismiss">×</span>
 </div>

@@ -1,0 +1,21 @@
+@using GradoCeroV1.Models
+
+<a class="song-row @(Compact ? "song-row-compact" : "")" href="/visualizador/@Song.Id">
+    <span class="row-play" aria-hidden="true">▶</span>
+    <span class="row-song-info"><strong>@Song.Nombre</strong><small>@Song.Autor</small></span>
+    <span class="song-scale @(IsMinor ? "scale-minor" : "scale-major")">@ScaleName</span>
+    <span class="row-key">@(Song.TonoBase ?? "—")</span>
+    @if (!Compact) { <span class="row-score">♥ @Song.Puntuacion</span> }
+    <span class="row-arrow" aria-hidden="true">↗</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public Alabanza Song { get; set; } = default!;
+    [Parameter] public bool Compact { get; set; }
+    private bool IsMinor => Song.Modo?.StartsWith("Menor", StringComparison.OrdinalIgnoreCase) == true || Song.TonoBase?.EndsWith('m') == true;
+    private string ScaleName => Song.Modo switch
+    {
+        "MenorNatural" => "Menor natural", "MenorArmonico" => "Menor armónico", "MenorMelodico" => "Menor melódico",
+        "MenorCombinado" => "Menor combinado", _ => "Mayor"
+    };
+}

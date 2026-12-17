@@ -1,0 +1,67 @@
+@using System.Text.RegularExpressions
+@using GradoCeroV1.Services
+@inject TransposicionService Transposicion
+
+<div class="song-sheet">
+    @foreach (var line in Cuerpo.Replace("\r", "").Split('\n'))
+    {
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            <div class="sheet-spacer" aria-hidden="true"></div>
+        }
+        else if (line.StartsWith('[') && line.EndsWith(']'))
+        {
+            <h3 class="sheet-section-title">@line.Trim('[', ']')</h3>
+        }
+        else if (line.StartsWith('('))
+        {
+            <p class="sheet-annotation">@line</p>
+        }
+        else
+        {
+            <p class="sheet-line">@RenderLine(line)</p>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public string Cuerpo { get; set; } = string.Empty;
+    [Parameter] public string Modo { get; set; } = "Mayor";
+    [Parameter] public string TonoNotas { get; set; } = "C";
+    [Parameter] public string TonoSeleccionado { get; set; } = "grados";
+    [Parameter] public bool MostrarAcordes { get; set; } = true;
+    [Parameter] public EventCallback<TransposicionService.Acorde> AcordeSeleccionado { get; set; }
+
+    private RenderFragment RenderLine(string line) => builder =>
+    {
+        var parts = Regex.Split(line, @"(\{[^{}]+\})");
+        var sequence = 0;
+        foreach (var part in parts)
+        {
+            var match = Regex.Match(part, @"^\{([^{}]+)\}$");
+            if (match.Success)
+            {
+                var marker = match.Groups[1].Value;
+                if (!MostrarAcordes || !TransposicionService.EsMarcadorAcorde(marker)) continue;
+                var chord = Transposicion.ResolverAcorde(TonoNotas, TransposicionService.ObtenerTipoEscala(Modo), marker);
+                var label = TonoSeleccionado == "grados" ? marker : chord.Nombre;
+                var description = TonoSeleccionado == "grados" ? $"Grado {marker}; tocaría {chord.Nombre}" : chord.Nombre;
+                builder.OpenElement(sequence++, "button");
+                builder.AddAttribute(sequence++, "type", "button");
+                builder.AddAttribute(sequence++, "class", "chord-anchor");
+                builder.AddAttribute(sequence++, "aria-label", description);
+                builder.AddAttribute(sequence++, "title", "Ver cómo tocar " + chord.Nombre);
+                builder.AddAttribute(sequence++, "onclick", EventCallback.Factory.Create(this, () => AcordeSeleccionado.InvokeAsync(chord)));
+                builder.OpenElement(sequence++, "span");
+                builder.AddAttribute(sequence++, "class", "chord-float");
+                builder.AddContent(sequence++, label);
+                builder.CloseElement();
+                builder.CloseElement();
+            }
+            else
+            {
+                builder.AddContent(sequence++, part);
+            }
+        }
+    };
+}

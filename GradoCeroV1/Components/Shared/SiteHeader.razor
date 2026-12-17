@@ -1,0 +1,25 @@
+@inject IJSRuntime JS
+
+<header class="site-header">
+    <a class="brand-lockup" href="/" aria-label="GradoCero, inicio">
+        <img src="/images/grado-cero-mark.svg" alt="" />
+        <span>Grado<span class="brand-light">Cero</span></span>
+    </a>
+    <nav class="site-nav" aria-label="Navegación principal">
+        <a href="/">Biblioteca</a>
+        <a class="nav-admin" href="/admin/login">Administración <span aria-hidden="true">↗</span></a>
+    </nav>
+    <button class="theme-toggle" type="button" @onclick="CambiarTema" aria-label="Cambiar tema">
+        <span class="theme-glyph" aria-hidden="true">◐</span>
+        <span class="theme-label">Tema</span>
+    </button>
+</header>
+
+@code {
+    private async Task CambiarTema() => await JS.InvokeVoidAsync("gradoCeroTheme.toggle");
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("gradoCeroAdmin.watch");
+    }
+}

@@ -1,74 +1,90 @@
-﻿@using System.Linq
+@page "/admin/panel"
+@using System.Globalization
+@using System.Text
+@using Microsoft.AspNetCore.Authorization
 @using GradoCeroV1.Data
 @using GradoCeroV1.Models
-@using GradoCeroV1.Services
-@page "/admin/panel"
-@rendermode InteractiveServer
-@inject EstadoSesion Sesion
-@inject NavigationManager Navigation
+@attribute [Authorize(Roles = "Administrator")]
 @inject AppDbContext DB
+@inject NavigationManager Navigation
 
-<div class="panel-container">
-    <div class="panel-header">
-        <h1 class="panel-titulo">GradoCero</h1>
-        <p class="panel-subtitulo">ADMIN</p>
-    </div>
+<PageTitle>Estudio — GradoCero</PageTitle>
+<div class="admin-page dashboard-page">
+    <div class="admin-breadcrumb"><a href="/">Biblioteca</a><span>/</span><span>Estudio</span></div>
+    <section class="dashboard-heading"><div><p class="eyebrow"><span class="eyebrow-dot"></span> GRADOCERO / ESTUDIO</p><h1>Todo en su<br /><em>justo tono.</em></h1><p>Revisa el repertorio, afina sus datos y deja que cada canción encuentre su lugar.</p></div><div class="dashboard-actions"><a class="button-primary" href="/admin/agregar">Añadir alabanza <span>＋</span></a><form action="/admin/logout" method="post"><AntiforgeryToken /><button type="submit" class="button-quiet">Cerrar sesión <span>↗</span></button></form></div></section>
 
-    <div class="panel-search-wrapper">
-        <span>🔍</span>
-        <input class="panel-search"
-               @bind="textoBusqueda"
-               @bind:event="oninput"
-               placeholder="Buscar alabanzas..." />
-    </div>
+    <section class="dashboard-metrics" aria-label="Estadísticas de la biblioteca">
+        <article class="metric-card metric-featured"><span class="metric-label">EN EL REPERTORIO</span><strong>@canciones.Count.ToString("00")</strong><span class="metric-foot"><span>♪</span> Canciones disponibles</span></article>
+        <article class="metric-card"><span class="metric-label">TONALIDADES MAYORES</span><strong>@CancionesMayores.ToString("00")</strong><span class="metric-foot">Escalas abiertas y brillantes</span></article>
+        <article class="metric-card"><span class="metric-label">TONALIDADES MENORES</span><strong>@CancionesMenores.ToString("00")</strong><span class="metric-foot">Cinco formas de armonía</span></article>
+        <article class="metric-card"><span class="metric-label">APOYO DE LA COMUNIDAD</span><strong>@canciones.Sum(s => s.Puntuacion).ToString("00")</strong><span class="metric-foot">Votos en toda la biblioteca</span></article>
+    </section>
 
-    <div class="panel-lista">
-        @foreach (var alabanza in alabanzasFiltradas)
+    <section class="dashboard-highlights">
+        <article class="highlight-panel top-rated-panel"><div class="panel-heading"><div><p class="eyebrow">MÁS ACOMPAÑADAS</p><h2>Mejor puntuación</h2></div><span class="highlight-icon">♥</span></div>
+            @if (Mejores.Any())
+            {
+                @foreach (var song in Mejores.Take(3))
+                {
+                    <div class="highlight-song"><span class="highlight-rank">@((Array.IndexOf(Mejores.ToArray(), song) + 1).ToString("00"))</span><div><strong>@song.Nombre</strong><small>@song.Autor</small></div><span class="highlight-score">♥ @song.Puntuacion</span><a href="/admin/editar/@song.Id" aria-label="Editar @song.Nombre">↗</a></div>
+                }
+            }
+            else { <p class="panel-empty">Los apoyos de la comunidad aparecerán aquí.</p> }
+        </article>
+        <article class="highlight-panel recent-panel"><div class="panel-heading"><div><p class="eyebrow">NUEVAS EN EL ESTUDIO</p><h2>Últimas agregadas</h2></div><span class="highlight-icon">✳</span></div>
+            @if (Recientes.Any())
+            {
+                @foreach (var song in Recientes.Take(3))
+                {
+                    <div class="highlight-song"><span class="recent-date">@song.FechaCreacion.ToLocalTime().ToString("dd MMM", CultureInfo.GetCultureInfo("es-SV"))</span><div><strong>@song.Nombre</strong><small>@song.Autor</small></div><a href="/admin/editar/@song.Id" aria-label="Editar @song.Nombre">↗</a></div>
+                }
+            }
+            else { <p class="panel-empty">Añade la primera canción del repertorio.</p> }
+        </article>
+    </section>
+
+    <section class="admin-library" id="admin-canciones">
+        <div class="library-heading"><div><p class="eyebrow">CUIDA CADA DETALLE</p><h2>Todas las alabanzas <span class="count-pill">@CancionesFiltradas.Count()</span></h2></div><a class="text-action" href="/">Ver la biblioteca pública <span>↗</span></a></div>
+        <div class="admin-library-controls"><label class="admin-search"><span>⌕</span><input id="admin-search" @bind="busqueda" @bind:event="oninput" placeholder="Buscar por canción o artista" /></label><div class="filter-tabs" role="group" aria-label="Filtrar por tonalidad"><button class="@(filtro == "Todas" ? "filter-selected" : "")" @onclick='() => filtro = "Todas"'>Todas</button><button class="@(filtro == "Mayor" ? "filter-selected" : "")" @onclick='() => filtro = "Mayor"'>Mayores</button><button class="@(filtro == "Menor" ? "filter-selected" : "")" @onclick='() => filtro = "Menor"'>Menores</button></div></div>
+        @if (CancionesFiltradas.Any())
         {
-            <div class="panel-item"
-                 @onclick='() => Navigation.NavigateTo($"/admin/editar/{alabanza.Id}")'>
-                <div class="panel-item-icono">🎵</div>
-                <div class="panel-item-info">
-                    <span class="panel-item-nombre">@alabanza.Nombre</span>
-                    <span class="panel-item-autor">@alabanza.Autor</span>
-                </div>
-                <span class="panel-item-modo @(alabanza.Modo ? "modo-menor" : "modo-mayor")">
-                    @(alabanza.Modo ? "Menor" : "Mayor")
-                </span>
+            <div class="admin-song-table"><div class="admin-table-head"><span>CANCIÓN</span><span>ESCALA</span><span>TONO</span><span>APOYOS</span><span>ACCIONES</span></div>
+                @foreach (var song in CancionesFiltradas)
+                {
+                    <article class="admin-song-row"><span class="admin-song-title"><span class="song-row-glyph">♪</span><span><strong>@song.Nombre</strong><small>@song.Autor</small></span></span><span><span class="song-scale @(EsMenor(song) ? "scale-minor" : "scale-major")">@NombreEscala(song.Modo)</span></span><span class="table-key">@(song.TonoBase ?? "—")</span><span class="table-score">♥ @song.Puntuacion</span><span class="row-actions"><a href="/visualizador/@song.Id">Ver <span>↗</span></a><a href="/admin/editar/@song.Id">Editar <span>↗</span></a></span></article>
+                }
             </div>
         }
-    </div>
-
-    <div class="panel-footer">
-        <button class="panel-btn-agregar"
-                @onclick='() => Navigation.NavigateTo("/admin/agregar")'>
-            ⊕ Agregar Alabanza
-        </button>
-    </div>
+        else
+        {
+            <div class="empty-state compact-empty"><span>⌕</span><h3>@(canciones.Count == 0 ? "El repertorio está listo para crecer." : "No encontramos canciones con ese filtro.")</h3><p>@(canciones.Count == 0 ? "Añade una alabanza para empezar a preparar la biblioteca." : "Prueba otra búsqueda o muestra todas las tonalidades.")</p></div>
+        }
+    </section>
 </div>
 
 @code {
-    private List<Alabanza> alabanzas = new();
-    private string textoBusqueda = "";
+    private List<Alabanza> canciones = [];
+    private string busqueda = string.Empty;
+    private string filtro = "Todas";
+    private IEnumerable<Alabanza> Mejores => canciones.Where(song => song.Puntuacion > 0).OrderByDescending(song => song.Puntuacion).ThenBy(song => song.Nombre);
+    private IEnumerable<Alabanza> Recientes => canciones.OrderByDescending(song => song.FechaCreacion);
+    private IEnumerable<Alabanza> CancionesFiltradas => canciones
+        .Where(song => filtro == "Todas" || (filtro == "Mayor" ? !EsMenor(song) : EsMenor(song)))
+        .Where(song => Normalizar(song.Nombre).Contains(Normalizar(busqueda), StringComparison.Ordinal) || Normalizar(song.Autor).Contains(Normalizar(busqueda), StringComparison.Ordinal))
+        .OrderBy(song => song.Nombre);
+    private int CancionesMayores => canciones.Count(song => !EsMenor(song));
+    private int CancionesMenores => canciones.Count(EsMenor);
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnInitializedAsync() => canciones = await DB.Alabanzas.AsNoTracking().ToListAsync();
+
+    private static bool EsMenor(Alabanza song) => song.Modo?.StartsWith("Menor", StringComparison.OrdinalIgnoreCase) == true || (song.Modo is null && song.TonoBase?.EndsWith('m') == true);
+    private static string NombreEscala(string? mode) => mode switch
     {
-        if (firstRender)
-        {
-            if (!Sesion.EstaLogueado)
-            {
-                Navigation.NavigateTo("/admin/login");
-                return;
-            }
-
-            alabanzas = DB.Alabanzas.ToList();
-            StateHasChanged();
-        }
+        "MenorNatural" => "Menor natural", "MenorArmonico" => "Menor armónico", "MenorMelodico" => "Menor melódico", "MenorCombinado" => "Menor combinado", _ => "Mayor"
+    };
+    private static string Normalizar(string? text)
+    {
+        var decomposed = (text ?? "").Normalize(NormalizationForm.FormD);
+        return new string(decomposed.Where(ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark).ToArray()).ToLowerInvariant().Trim();
     }
-
-    private IEnumerable<Alabanza> alabanzasFiltradas =>
-    string.IsNullOrEmpty(textoBusqueda)
-        ? alabanzas
-        : alabanzas.Where(a => a.Nombre.Contains(textoBusqueda,
-            StringComparison.OrdinalIgnoreCase));   
 }

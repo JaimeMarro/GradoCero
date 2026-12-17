@@ -1,0 +1,19 @@
+@using GradoCeroV1.Models
+
+<a class="song-card" href="/visualizador/@Song.Id">
+    <div class="card-topline"><span class="song-index">N.º @Song.Id.ToString("000")</span><span class="card-open">↗</span></div>
+    <div class="song-card-icon" aria-hidden="true">♪</div>
+    <h3>@Song.Nombre</h3>
+    <p>@Song.Autor</p>
+    <div class="card-footer"><span class="song-scale @(IsMinor ? "scale-minor" : "scale-major")">@ScaleName</span><span class="card-key">@(Song.TonoBase ?? "Tono por elegir")</span><span class="card-score">♥ @Song.Puntuacion</span></div>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public Alabanza Song { get; set; } = default!;
+    private bool IsMinor => Song.Modo?.StartsWith("Menor", StringComparison.OrdinalIgnoreCase) == true || Song.TonoBase?.EndsWith('m') == true;
+    private string ScaleName => Song.Modo switch
+    {
+        "MenorNatural" => "Menor natural", "MenorArmonico" => "Menor armónico", "MenorMelodico" => "Menor melódico",
+        "MenorCombinado" => "Menor combinado", _ => "Mayor"
+    };
+}
