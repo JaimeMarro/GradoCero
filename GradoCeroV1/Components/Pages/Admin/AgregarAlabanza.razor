@@ -41,7 +41,7 @@
             <div class="preview-sticky">
                 <div class="preview-heading"><div><p class="eyebrow">SE ACTUALIZA AL ESCRIBIR</p><h2>Vista previa</h2></div><select aria-label="Vista previa en tono" @bind="tonoPreview"><option value="grados">Grados</option>@foreach (var key in TonosDisponibles) { <option value="@key">@key</option> }</select></div>
                 <div class="preview-song-head"><span class="preview-scale">@(nueva.Modo ?? "Mayor")</span><h3>@(string.IsNullOrWhiteSpace(nueva.Nombre) ? "Título de la alabanza" : nueva.Nombre)</h3><p>@(string.IsNullOrWhiteSpace(nueva.Autor) ? "Autor o intérprete" : nueva.Autor)</p></div>
-                <div class="preview-sheet">@if (string.IsNullOrWhiteSpace(nueva.Cuerpo)) { <p class="preview-placeholder">La letra aparecerá aquí.<br />Agrega un marcador y mira cómo se alinea con la canción.</p> } else { <SongSheet Cuerpo="nueva.Cuerpo" Modo="@(nueva.Modo ?? "Mayor")" TonoNotas="TonoPreviewReal" TonoSeleccionado="tonoPreview" /> }</div>
+                <div class="preview-sheet">@if (string.IsNullOrWhiteSpace(nueva.Cuerpo)) { <p class="preview-placeholder">La letra aparecerá aquí.<br />Agrega un marcador y mira cómo se alinea con la canción.</p> } else { <SongSheet Cuerpo="@nueva.Cuerpo" Modo="@(nueva.Modo ?? "Mayor")" TonoNotas="@TonoPreviewReal" TonoSeleccionado="@tonoPreview" /> }</div>
                 <div class="preview-foot"><span>GRADOCERO / VISTA DE CANCIÓN</span><span>✳</span></div>
             </div>
         </aside>

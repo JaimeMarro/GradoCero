@@ -56,9 +56,9 @@ else
             <section class="sheet-column">
                 <div class="sheet-caption"><span>CANCIÓN / @alabanza.Id.ToString("000")</span><span>@(tonoSeleccionado == "grados" ? "VISTA POR GRADOS" : $"TONO {tonoSeleccionado.ToUpperInvariant()}")</span></div>
                 <div class="sheet-card">
-                    <SongSheet Cuerpo="alabanza.Cuerpo" Modo="@(alabanza.Modo ?? "Mayor")"
-                               TonoNotas="TonoParaCalcular" TonoSeleccionado="tonoSeleccionado"
-                               MostrarAcordes="MostrarAcordes" AcordeSeleccionado="SeleccionarAcorde" />
+                    <SongSheet Cuerpo="@alabanza.Cuerpo" Modo="@(alabanza.Modo ?? "Mayor")"
+                               TonoNotas="@TonoParaCalcular" TonoSeleccionado="@tonoSeleccionado"
+                               MostrarAcordes="@MostrarAcordes" AcordeSeleccionado="@SeleccionarAcorde" />
                 </div>
                 <div class="sheet-tip"><span>⌁</span> Toca un acorde en la letra para ver su digitación.</div>
             </section>

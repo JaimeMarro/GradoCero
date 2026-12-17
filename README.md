@@ -13,6 +13,36 @@ El acceso de administración no tiene credenciales predeterminadas. Define `ADMI
 
 En desarrollo, configura `ConnectionStrings__DefaultConnection` con la cadena de SQL Server. En producción, configura `DATABASE_URL` con la URL de PostgreSQL que entrega el proveedor.
 
+### Si olvidaste la contraseña de administración
+
+Esta versión no trae contraseña predeterminada. La versión antigua llegó a incluir `admin` / `4321` en el código, pero esas credenciales se retiraron y ya no funcionan. El usuario y la clave actuales se leen de `ADMIN_USERNAME` y `ADMIN_PASSWORD`; la contraseña no se guarda en la base de datos ni se puede recuperar desde el repositorio.
+
+- En Windows, revisa las variables de entorno del usuario y del sistema, o la configuración de ejecución que uses desde tu IDE. Puedes comprobar la sesión actual en PowerShell con `$env:ADMIN_USERNAME` y `$env:ADMIN_PASSWORD`; no compartas una captura que muestre la clave.
+- En Railway, abre el servicio de la aplicación y revisa **Variables**. Si no las recuerdas o no están definidas, crea valores nuevos para ambas y reinicia o vuelve a desplegar el servicio.
+- Para desarrollo local, define nuevas variables en la misma ventana de PowerShell antes de ejecutar la aplicación:
+
+```powershell
+$env:ADMIN_USERNAME = "admin"
+$env:ADMIN_PASSWORD = "escribe-aqui-una-clave-nueva"
+```
+
+Estas variables solo duran mientras siga abierta esa sesión de PowerShell. El repositorio no incluye ninguna clave lista para usar.
+
+## Ejecutar en Windows
+
+Desde la carpeta raíz del repositorio, abre PowerShell y ejecuta:
+
+```powershell
+cd D:\ProyectosJaime\GradoCeroV1
+dotnet --list-sdks
+dotnet restore .\GradoCeroV1\GradoCeroV1.csproj
+$env:ADMIN_USERNAME = "admin"
+$env:ADMIN_PASSWORD = "escribe-aqui-una-clave-nueva"
+dotnet run --project .\GradoCeroV1\GradoCeroV1.csproj
+```
+
+El proyecto requiere el SDK de .NET 10 y que la instancia de SQL Server indicada en `GradoCeroV1/appsettings.json` esté encendida y accesible. Al iniciar, la aplicación aplica las migraciones pendientes. Abre la dirección que muestra la consola; el perfil HTTP actual usa `http://localhost:5181` y el perfil HTTPS `https://localhost:7191`.
+
 ```powershell
 $env:ADMIN_USERNAME = "tu-usuario"
 $env:ADMIN_PASSWORD = "una-clave-larga"
